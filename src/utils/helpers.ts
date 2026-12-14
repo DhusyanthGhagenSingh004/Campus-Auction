@@ -7,7 +7,7 @@ export function formatCurrency(amount: number): string {
 
 /**
  * Countdown string from now until `target`.
- * Returns e.g. "2h 14m 36s" or "Ended".
+ * Returns e.g. "2h 14m" or "Ended".
  */
 export function getCountdown(target: string): string {
   const diff = new Date(target).getTime() - Date.now();
@@ -18,6 +18,32 @@ export function getCountdown(target: string): string {
   if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
   if (m > 0) return `${m}m ${String(s).padStart(2, '0')}s`;
   return `${s}s`;
+}
+
+/**
+ * Detailed second-by-second countdown for the auction detail page.
+ * Returns e.g. "2d 04h 12m 30s", "12m 30s", or "Auction Ended".
+ */
+export function getDetailedCountdown(target: string): { label: string; ended: boolean } {
+  const diff = new Date(target).getTime() - Date.now();
+  if (diff <= 0 || Number.isNaN(diff)) {
+    return { label: 'Auction Ended', ended: true };
+  }
+
+  const totalSeconds = Math.floor(diff / 1_000);
+  const d = Math.floor(totalSeconds / 86_400);
+  const h = Math.floor((totalSeconds % 86_400) / 3_600);
+  const m = Math.floor((totalSeconds % 3_600) / 60);
+  const s = totalSeconds % 60;
+
+  const hh = String(h).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+
+  if (d > 0) return { label: `${d}d ${hh}h ${mm}m ${ss}s`, ended: false };
+  if (h > 0) return { label: `${hh}h ${mm}m ${ss}s`, ended: false };
+  if (m > 0) return { label: `${mm}m ${ss}s`, ended: false };
+  return { label: `${ss}s`, ended: false };
 }
 
 /**

@@ -4,8 +4,8 @@ import {
   Gavel,
   LayoutDashboard,
   PlusCircle,
-  ShoppingBag,
   Store,
+  Trophy,
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -14,7 +14,7 @@ const links = [
   { to: '/create-listing', label: 'Create Listing', icon: PlusCircle },
   { to: '/seller-dashboard', label: 'My Listings', icon: LayoutDashboard },
   { to: '/my-activity?tab=bids', label: 'My Bids', icon: Gavel },
-  { to: '/my-activity?tab=sales', label: 'My Sales', icon: ShoppingBag },
+  { to: '/my-activity?tab=won', label: 'Won Auctions', icon: Trophy },
   { to: '/notifications', label: 'Notifications', icon: Bell },
 ];
 

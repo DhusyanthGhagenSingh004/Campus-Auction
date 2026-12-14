@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcrypt';
 import rateLimit from 'express-rate-limit';
+import { env } from '../config/env.js';
 import pool from '../config/db.js';
 import {
   requireAuth,
@@ -10,7 +11,7 @@ import {
 
 const router = Router();
 
-// ── Rate limiter for auth endpoints ────────────────────────────────────
+// ── Rate limiter for login & register endpoints ────────────────────────
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 20,                  // 20 attempts per window
@@ -19,13 +20,11 @@ const authLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again later.' },
 });
 
-router.use(authLimiter);
-
 // ── Validation helpers ─────────────────────────────────────────────────
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_HOSTELS = ['Kamban', 'Ponar', 'Sankar', 'Elango'];
 const MAX_NAME = 100;
 const MAX_EMAIL = 255;
-const MAX_CAMPUS = 50;
 const MIN_PW = 6;
 const MAX_PW = 72; // bcrypt limit
 
@@ -53,9 +52,9 @@ function validateRegister(body) {
     errors.push(`Password must be at most ${MAX_PW} characters`);
 
   if (!campus_id || typeof campus_id !== 'string' || campus_id.trim().length === 0)
-    errors.push('Campus ID is required');
-  else if (campus_id.trim().length > MAX_CAMPUS)
-    errors.push(`Campus ID must be at most ${MAX_CAMPUS} characters`);
+    errors.push('Hostel is required');
+  else if (!ALLOWED_HOSTELS.includes(campus_id.trim()))
+    errors.push(`Hostel must be one of: ${ALLOWED_HOSTELS.join(', ')}`);
 
   return errors;
 }
@@ -80,7 +79,7 @@ function safeUser(row) {
 }
 
 // ── POST /api/auth/register ────────────────────────────────────────────
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
   const errors = validateRegister(req.body);
   if (errors.length > 0) {
     return res.status(400).json({ error: errors[0], errors });
@@ -118,7 +117,7 @@ router.post('/register', async (req, res) => {
 });
 
 // ── POST /api/auth/login ───────────────────────────────────────────────
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   const errors = validateLogin(req.body);
   if (errors.length > 0) {
     return res.status(400).json({ error: errors[0], errors });
@@ -165,11 +164,13 @@ router.get('/me', requireAuth, (req, res) => {
 });
 
 // ── GET /api/auth/protected-test (development only) ────────────────────
-router.get('/protected-test', requireAuth, (req, res) => {
-  return res.json({
-    message: 'You are authenticated',
-    user: safeUser(req.user),
+if (!env.isProd) {
+  router.get('/protected-test', requireAuth, (req, res) => {
+    return res.json({
+      message: 'You are authenticated',
+      user: safeUser(req.user),
+    });
   });
-});
+}
 
 export default router;

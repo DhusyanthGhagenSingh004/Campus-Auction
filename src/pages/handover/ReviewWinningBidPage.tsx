@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Trophy, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { auctions, sales } from '../../data/mockData';

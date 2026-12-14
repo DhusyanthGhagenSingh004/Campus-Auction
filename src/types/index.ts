@@ -22,6 +22,9 @@ export type Category =
   | 'Sports'
   | 'Other';
 
+export const ALLOWED_HOSTELS = ['Kamban', 'Ponar', 'Sankar', 'Elango'] as const;
+export type Hostel = (typeof ALLOWED_HOSTELS)[number];
+
 export type SellerDecision = 'APPROVED' | 'REJECTED' | 'PENDING';
 
 export type HandoverStatus =
@@ -31,13 +34,7 @@ export type HandoverStatus =
   | 'COMPLETED'
   | 'FAILED';
 
-export type NotificationType =
-  | 'OUTBID'
-  | 'AUCTION_WON'
-  | 'AUCTION_ENDED'
-  | 'SELLER_DECISION'
-  | 'HANDOVER_REMINDER'
-  | 'SALE_COMPLETED';
+export type NotificationType = 'OUTBID' | 'AUCTION_WON' | 'AUCTION_SOLD' | 'AUCTION_UNSOLD';
 
 // ── Entities ──
 export interface User {
@@ -58,19 +55,25 @@ export interface Auction {
   id: string;
   sellerId: string;
   sellerName: string;
+  sellerCampusId?: string;
+  sellerEmail?: string;
+  winnerId?: string;
+  winnerName?: string;
+  winnerCampusId?: string;
   title: string;
   category: Category;
   description: string;
   condition: ItemCondition;
   startingPrice: number;
   minIncrement: number;
-  closesAt: string; // ISO date
+  closesAt: string; // ISO date (UTC)
   status: AuctionStatus;
   images: AuctionImage[];
   currentBid?: number;
   totalBids: number;
   cancelReason?: string;
   cancelledAt?: string;
+  createdAt?: string;
 }
 
 export interface Bid {
@@ -78,6 +81,7 @@ export interface Bid {
   auctionId: string;
   bidderId: string;
   bidderName: string;
+  bidderCampusId?: string;
   amount: number;
   createdAt: string; // ISO date
 }
@@ -96,11 +100,22 @@ export interface Sale {
   failureReason?: string;
 }
 
+export interface AppNotification {
+  id: string;
+  userId: string;
+  auctionId?: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export interface Notification {
   id: string;
   userId: string;
   auctionId: string;
-  type: NotificationType;
+  type: string;
   message: string;
   title: string;
   readAt?: string;

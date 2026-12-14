@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { auctions, sales } from '../../data/mockData';
 import { useAuth } from '../../context/AuthContext';
-import { formatCurrency, formatDateTime } from '../../utils/helpers';
+import { formatCurrency } from '../../utils/helpers';
 
 export default function HandoverConfirmationPage() {
   const { id } = useParams<{ id: string }>();

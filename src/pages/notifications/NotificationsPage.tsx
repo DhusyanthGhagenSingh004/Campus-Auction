@@ -1,48 +1,51 @@
 import {
-  AlertTriangle,
   Bell,
   CheckCircle2,
+  Clock,
   Gavel,
-  HandshakeIcon,
+  Loader2,
   Trophy,
 } from 'lucide-react';
-import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Sidebar from '../../components/layout/Sidebar';
-import { notifications as initialNotifications } from '../../data/mockData';
-import type { Notification, NotificationType } from '../../types';
-import { relativeTime } from '../../utils/helpers';
+import { useNotifications } from '../../context/NotificationContext';
+import type { AppNotification, NotificationType } from '../../types';
+import { formatDateTime, relativeTime } from '../../utils/helpers';
 
-const iconMap: Record<NotificationType, React.ReactNode> = {
-  OUTBID: <Gavel size={18} className="text-danger-500" />,
-  AUCTION_WON: <Trophy size={18} className="text-accent-500" />,
-  AUCTION_ENDED: <Bell size={18} className="text-surface-500" />,
-  SELLER_DECISION: <CheckCircle2 size={18} className="text-primary-500" />,
-  HANDOVER_REMINDER: <HandshakeIcon size={18} className="text-accent-600" />,
-  SALE_COMPLETED: <CheckCircle2 size={18} className="text-success-500" />,
+const iconMap: Record<NotificationType, ReactNode> = {
+  OUTBID: <Gavel size={18} className="text-amber-600" />,
+  AUCTION_WON: <Trophy size={18} className="text-emerald-600" />,
+  AUCTION_SOLD: <CheckCircle2 size={18} className="text-blue-600" />,
+  AUCTION_UNSOLD: <Clock size={18} className="text-surface-500" />,
 };
 
 const bgMap: Record<NotificationType, string> = {
-  OUTBID: 'bg-danger-500/10',
-  AUCTION_WON: 'bg-accent-500/10',
-  AUCTION_ENDED: 'bg-surface-200',
-  SELLER_DECISION: 'bg-primary-500/10',
-  HANDOVER_REMINDER: 'bg-accent-500/10',
-  SALE_COMPLETED: 'bg-success-500/10',
+  OUTBID: 'bg-amber-100',
+  AUCTION_WON: 'bg-emerald-100',
+  AUCTION_SOLD: 'bg-blue-100',
+  AUCTION_UNSOLD: 'bg-surface-200',
 };
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] =
-    useState<Notification[]>(initialNotifications);
+  const navigate = useNavigate();
+  const {
+    notifications,
+    unreadCount,
+    loading,
+    error,
+    refreshNotifications,
+    markAsRead,
+    markAllAsRead,
+  } = useNotifications();
 
-  const unreadCount = notifications.filter((n) => !n.readAt).length;
-
-  const markAllRead = () => {
-    setNotifications(
-      notifications.map((n) => ({
-        ...n,
-        readAt: n.readAt ?? new Date().toISOString(),
-      }))
-    );
+  const handleItemClick = (n: AppNotification) => {
+    if (!n.isRead) {
+      void markAsRead(n.id);
+    }
+    if (n.auctionId) {
+      navigate(`/auction/${n.auctionId}`);
+    }
   };
 
   return (
@@ -52,57 +55,96 @@ export default function NotificationsPage() {
         <div className="mx-auto max-w-3xl px-4 py-8 lg:px-8">
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
-            <h1 className="text-2xl font-bold text-surface-900">Notifications</h1>
-            {unreadCount > 0 && (
-              <button
-                onClick={markAllRead}
-                className="text-sm font-medium text-primary-500 hover:text-primary-700 transition"
-              >
-                Mark all as read
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-surface-900">Notifications</h1>
+              {unreadCount > 0 && (
+                <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-xs font-semibold text-primary-700">
+                  {unreadCount} unread
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={unreadCount === 0}
+              onClick={() => void markAllAsRead()}
+              className="rounded-lg border border-surface-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-primary-600 transition hover:border-primary-300 hover:bg-primary-50 disabled:cursor-not-allowed disabled:border-surface-200 disabled:bg-surface-50 disabled:text-surface-400"
+            >
+              Mark all as read
+            </button>
           </div>
 
-          {/* List */}
-          <div className="flex flex-col gap-3 stagger-children">
-            {notifications.length === 0 && (
-              <div className="flex flex-col items-center py-20 text-surface-400">
-                <Bell size={48} className="mb-3 opacity-40" />
-                <p className="text-lg font-medium">No notifications yet</p>
-              </div>
-            )}
-
-            {notifications.map((n) => (
-              <div
-                key={n.id}
-                className={`flex items-start gap-4 rounded-2xl border p-4 transition hover:shadow-sm ${
-                  n.readAt
-                    ? 'border-surface-200 bg-white'
-                    : 'border-primary-200 bg-primary-50/30'
-                }`}
+          {loading ? (
+            <div className="flex items-center justify-center py-20 text-surface-400">
+              <Loader2 size={28} className="animate-spin" />
+            </div>
+          ) : error ? (
+            <div className="rounded-2xl border border-danger-500/20 bg-danger-500/5 p-6 text-center">
+              <p className="text-sm text-danger-600 mb-3">{error}</p>
+              <button
+                type="button"
+                onClick={() => void refreshNotifications()}
+                className="rounded-lg bg-primary-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-600"
               >
-                {/* Icon */}
-                <div
-                  className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${bgMap[n.type]}`}
-                >
-                  {iconMap[n.type]}
-                </div>
-
-                {/* Content */}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-surface-800">{n.title}</p>
-                  <p className="text-sm text-surface-500 mt-0.5 leading-relaxed">
-                    {n.message}
+                Retry
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3 stagger-children">
+              {notifications.length === 0 && (
+                <div className="flex flex-col items-center rounded-2xl border border-surface-200 bg-white py-20 text-surface-400">
+                  <Bell size={44} className="mb-3 opacity-40" />
+                  <p className="text-base font-medium text-surface-600">No notifications yet</p>
+                  <p className="mt-1 text-xs text-surface-400">
+                    You&apos;ll see outbid alerts and auction results here in real time.
                   </p>
                 </div>
+              )}
 
-                {/* Time */}
-                <span className="flex-shrink-0 text-xs text-surface-400 whitespace-nowrap">
-                  {relativeTime(n.createdAt)}
-                </span>
-              </div>
-            ))}
-          </div>
+              {notifications.map((n) => (
+                <button
+                  type="button"
+                  key={n.id}
+                  onClick={() => handleItemClick(n)}
+                  className={`flex w-full items-start gap-4 rounded-2xl border p-4 text-left transition hover:shadow-sm ${
+                    n.isRead
+                      ? 'border-surface-200 bg-white'
+                      : 'border-primary-200 bg-primary-50/40'
+                  } ${n.auctionId ? 'cursor-pointer' : 'cursor-default'}`}
+                >
+                  {/* Icon */}
+                  <div
+                    className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${bgMap[n.type]}`}
+                  >
+                    {iconMap[n.type]}
+                  </div>
+
+                  {/* Content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      {!n.isRead && (
+                        <span
+                          aria-label="Unread"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary-500"
+                        />
+                      )}
+                      <p className="text-sm font-semibold text-surface-900">{n.title}</p>
+                    </div>
+                    <p className="text-sm text-surface-600 mt-0.5 leading-relaxed">
+                      {n.message}
+                    </p>
+                  </div>
+
+                  {/* Time */}
+                  <span
+                    title={formatDateTime(n.createdAt)}
+                    className="flex-shrink-0 text-xs text-surface-400 whitespace-nowrap"
+                  >
+                    {relativeTime(n.createdAt)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

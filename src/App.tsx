@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { NotificationProvider } from './context/NotificationContext';
 import MyActivityPage from './pages/activity/MyActivityPage';
 import AuctionDetailPage from './pages/auction/AuctionDetailPage';
 import SellerDashboardPage from './pages/dashboard/SellerDashboardPage';
@@ -56,6 +57,7 @@ function AppRoutes() {
           <Route path="/marketplace" element={isAuthenticated ? <MarketplacePage /> : <Navigate to="/login" replace />} />
           <Route path="/auction/:id" element={isAuthenticated ? <AuctionDetailPage /> : <Navigate to="/login" replace />} />
           <Route path="/create-listing" element={isAuthenticated ? <CreateListingPage /> : <Navigate to="/login" replace />} />
+          <Route path="/edit-listing/:id" element={isAuthenticated ? <CreateListingPage /> : <Navigate to="/login" replace />} />
           <Route path="/seller-dashboard" element={isAuthenticated ? <SellerDashboardPage /> : <Navigate to="/login" replace />} />
           <Route path="/notifications" element={isAuthenticated ? <NotificationsPage /> : <Navigate to="/login" replace />} />
           <Route path="/my-activity" element={isAuthenticated ? <MyActivityPage /> : <Navigate to="/login" replace />} />
@@ -74,7 +76,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <NotificationProvider>
+          <AppRoutes />
+        </NotificationProvider>
       </AuthProvider>
     </BrowserRouter>
   );

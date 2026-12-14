@@ -7,6 +7,21 @@ const JWT_ISSUER = 'campus-auction';
 const JWT_AUDIENCE = 'campus-auction-client';
 
 /**
+ * Verify a raw JWT string and return its decoded payload, or null if invalid/expired.
+ */
+export function verifyAuthToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  try {
+    return jwt.verify(token, env.JWT_SECRET, {
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Express middleware: requires a valid JWT in the HttpOnly cookie.
  * Attaches `req.user` = { id, name, email, campus_id } on success.
  */
@@ -18,13 +33,8 @@ export async function requireAuth(req, res, next) {
   }
 
   // Verify signature, expiration, issuer, audience
-  let payload;
-  try {
-    payload = jwt.verify(token, env.JWT_SECRET, {
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
-  } catch {
+  const payload = verifyAuthToken(token);
+  if (!payload) {
     return res.status(401).json({ error: 'Invalid or expired session' });
   }
 

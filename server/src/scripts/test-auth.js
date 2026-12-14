@@ -9,7 +9,7 @@ const TEST_USER = {
   name: 'Demo Student',
   email: `demo_${Date.now()}@campus.edu`, // unique per run
   password: 'SecurePass123!',
-  campus_id: 'PRN1001',
+  campus_id: 'Kamban',
 };
 
 let cookie = '';
@@ -148,6 +148,15 @@ async function run() {
     password: '12345',
   });
   assert('Status 400', shortPw.status === 400);
+
+  // ── 14. Invalid hostel ───────────────────────────────────────────
+  console.log('\n[Validation — Invalid Hostel]');
+  const badHostel = await request('POST', '/api/auth/register', {
+    ...TEST_USER,
+    email: 'badhostel@campus.edu',
+    campus_id: 'OtherHostel',
+  });
+  assert('Status 400', badHostel.status === 400);
 
   // ── Results ──────────────────────────────────────────────────────
   console.log('\n══════════════════════════════════════');
