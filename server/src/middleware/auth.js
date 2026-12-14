@@ -55,6 +55,20 @@ export async function requireAuth(req, res, next) {
 }
 
 /**
+ * Base cookie options shared between setting and clearing the auth cookie.
+ * Uses SameSite=None + Secure in production for cross-origin Vercel -> Render/Railway cookies.
+ */
+function getCookieOptions() {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax',
+    path: '/',
+  };
+}
+
+/**
  * Sign a JWT and set it as an HttpOnly cookie on the response.
  */
 export function setAuthCookie(res, userId) {
@@ -71,10 +85,7 @@ export function setAuthCookie(res, userId) {
   const maxAge = parseDuration(env.JWT_EXPIRES_IN);
 
   res.cookie(COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: env.isProd,
-    sameSite: 'lax',
-    path: '/',
+    ...getCookieOptions(),
     maxAge,
   });
 }
@@ -83,12 +94,7 @@ export function setAuthCookie(res, userId) {
  * Clear the auth cookie.
  */
 export function clearAuthCookie(res) {
-  res.clearCookie(COOKIE_NAME, {
-    httpOnly: true,
-    secure: env.isProd,
-    sameSite: 'lax',
-    path: '/',
-  });
+  res.clearCookie(COOKIE_NAME, getCookieOptions());
 }
 
 /** Convert "1d" / "7d" / "2h" → milliseconds */

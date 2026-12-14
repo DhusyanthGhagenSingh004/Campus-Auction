@@ -12,19 +12,28 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
+/** Returns true when DATABASE_URL targets a local PostgreSQL instance. */
+function isLocalDatabaseUrl(urlString) {
+  try {
+    const { hostname } = new URL(urlString);
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  } catch {
+    return /(?:localhost|127\.0\.0\.1)/i.test(urlString);
+  }
+}
+
+const isLocalDb = isLocalDatabaseUrl(process.env.DATABASE_URL);
+
 // ── Create connection pool ─────────────────────────────────────────────
-// Uses the Supabase Session Pooler connection string from DATABASE_URL.
-// SSL is required by Supabase; rejectUnauthorized is false because
-// Supabase pooler connections use certificates that aren't in the
-// default Node.js CA store.
+// Uses the connection string from DATABASE_URL (e.g., Supabase or Render/Railway Postgres).
+// Enables SSL (rejectUnauthorized: false) for production and remote DBs,
+// while disabling SSL when DATABASE_URL points to localhost.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 10,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
-  ssl: {
-    rejectUnauthorized: false,
-  },
+  ssl: !isLocalDb ? { rejectUnauthorized: false } : false,
 });
 
 // ── Log pool-level errors (without exposing credentials) ───────────────
