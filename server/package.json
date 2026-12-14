@@ -12,6 +12,7 @@
     "test:auth": "node src/scripts/test-auth.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
@@ -19,6 +20,7 @@
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.1",
     "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
     "pg": "^8.16.0",
     "socket.io": "^4.8.4"
   }

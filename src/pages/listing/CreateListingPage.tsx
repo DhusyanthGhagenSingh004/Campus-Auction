@@ -1,12 +1,19 @@
 import { ArrowLeft, ImagePlus, Loader2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Sidebar from '../../components/layout/Sidebar';
-import { ApiError, auctionsApi } from '../../lib/api';
+import { ApiError, auctionsApi, uploadApi } from '../../lib/api';
 import type { Category, ItemCondition } from '../../types';
 
 const categories: Category[] = ['Cycle', 'Calculator', 'Books', 'Electronics', 'Furniture', 'Sports', 'Other'];
 const conditions: ItemCondition[] = ['Like New', 'Good', 'Fair', 'Poor'];
+const MAX_PHOTOS = 5;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+type PhotoItem =
+  | { kind: 'existing'; url: string }
+  | { kind: 'new'; file: File; previewUrl: string };
 
 /** Convert an ISO timestamp to `YYYY-MM-DDTHH:mm` in the user's local timezone for datetime-local inputs. */
 function toLocalInputValue(iso: string): string {
@@ -32,11 +39,25 @@ export default function CreateListingPage() {
   const [minIncrement, setMinIncrement] = useState('');
   const [closingDate, setClosingDate] = useState('');
   const [status, setStatus] = useState<'LIVE' | 'DRAFT'>('LIVE');
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [photoInput, setPhotoInput] = useState('');
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const photosRef = useRef<PhotoItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+
+  useEffect(() => {
+    return () => {
+      for (const item of photosRef.current) {
+        if (item.kind === 'new') {
+          URL.revokeObjectURL(item.previewUrl);
+        }
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -60,7 +81,7 @@ export default function CreateListingPage() {
         setMinIncrement(String(auction.minIncrement));
         setClosingDate(toLocalInputValue(auction.closesAt));
         setStatus(auction.status === 'DRAFT' ? 'DRAFT' : 'LIVE');
-        setPhotos(auction.images.map((img) => img.imageUrl));
+        setPhotos(auction.images.map((img) => ({ kind: 'existing', url: img.imageUrl })));
         setHasBids(auction.totalBids > 0);
       } catch (err) {
         if (!cancelled) {
@@ -78,26 +99,48 @@ export default function CreateListingPage() {
     };
   }, [id]);
 
-  const handleAddPhotoUrl = () => {
-    const trimmed = photoInput.trim();
-    if (!trimmed || photos.length >= 5) return;
-    try {
-      const parsed = new URL(trimmed);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        setError('Image URL must start with http:// or https://');
-        return;
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const added: PhotoItem[] = [];
+    let validationError = '';
+
+    for (const file of files) {
+      if (photos.length + added.length >= MAX_PHOTOS) {
+        validationError = `You can upload at most ${MAX_PHOTOS} photos`;
+        break;
       }
-    } catch {
-      setError('Please enter a valid image URL');
-      return;
+      if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+        validationError = 'Only JPEG, PNG, WebP, and GIF images are allowed';
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        validationError = 'Each image must be 5 MB or smaller';
+        continue;
+      }
+      added.push({
+        kind: 'new',
+        file,
+        previewUrl: URL.createObjectURL(file),
+      });
     }
-    setError('');
-    setPhotos([...photos, trimmed]);
-    setPhotoInput('');
+
+    if (added.length > 0) {
+      setPhotos((prev) => [...prev, ...added]);
+    }
+    setError(validationError);
   };
 
   const removePhoto = (idx: number) => {
-    setPhotos(photos.filter((_, i) => i !== idx));
+    setPhotos((prev) => {
+      const target = prev[idx];
+      if (target?.kind === 'new') {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -114,11 +157,27 @@ export default function CreateListingPage() {
 
     setSubmitting(true);
     try {
+      const nextPhotos = [...photos];
+      const uploadedUrls: string[] = [];
+
+      for (let i = 0; i < nextPhotos.length; i++) {
+        const item = nextPhotos[i];
+        if (item.kind === 'existing') {
+          uploadedUrls.push(item.url);
+        } else {
+          const { url } = await uploadApi.uploadImage(item.file);
+          URL.revokeObjectURL(item.previewUrl);
+          nextPhotos[i] = { kind: 'existing', url };
+          setPhotos([...nextPhotos]);
+          uploadedUrls.push(url);
+        }
+      }
+
       if (isEdit && id) {
         if (hasBids) {
           await auctionsApi.update(id, {
             description: description.trim(),
-            images: photos,
+            images: uploadedUrls,
           });
         } else {
           await auctionsApi.update(id, {
@@ -130,7 +189,7 @@ export default function CreateListingPage() {
             min_increment: Number(minIncrement),
             closes_at: closesIso,
             status,
-            images: photos,
+            images: uploadedUrls,
           });
         }
         setSuccess('Listing updated successfully! Redirecting...');
@@ -144,7 +203,7 @@ export default function CreateListingPage() {
           min_increment: Number(minIncrement),
           closes_at: closesIso,
           status,
-          images: photos,
+          images: uploadedUrls,
         });
         setSuccess('Listing created successfully! Redirecting...');
       }
@@ -339,46 +398,55 @@ export default function CreateListingPage() {
 
                 {/* Photos */}
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-surface-700">
-                    Photos (Max 5 URLs)
+                  <label htmlFor="listing-photos" className="mb-2 block text-sm font-medium text-surface-700">
+                    Photos (Max 5 images)
                   </label>
 
-                  <div className="flex gap-2 mb-3">
+                  <label
+                    htmlFor="listing-photos"
+                    className={`mb-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-surface-300 bg-white px-4 py-4 text-sm font-medium text-surface-700 transition hover:border-primary-400 hover:text-primary-600 ${
+                      photos.length >= MAX_PHOTOS || submitting ? 'pointer-events-none opacity-50' : ''
+                    }`}
+                  >
+                    <ImagePlus size={18} />
+                    <span>
+                      {photos.length >= MAX_PHOTOS
+                        ? 'Maximum 5 photos selected'
+                        : 'Choose images (JPEG, PNG, WebP, GIF · max 5 MB each)'}
+                    </span>
                     <input
-                      type="url"
-                      value={photoInput}
-                      onChange={(e) => setPhotoInput(e.target.value)}
-                      placeholder="https://images.unsplash.com/..."
-                      className="flex-1 rounded-xl border border-surface-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                      id="listing-photos"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      multiple
+                      disabled={photos.length >= MAX_PHOTOS || submitting}
+                      onChange={handleFileChange}
+                      className="sr-only"
                     />
-                    <button
-                      type="button"
-                      onClick={handleAddPhotoUrl}
-                      disabled={photos.length >= 5}
-                      className="flex items-center gap-1.5 rounded-xl border border-surface-300 bg-white px-4 py-2.5 text-sm font-medium text-surface-700 transition hover:border-primary-400 hover:text-primary-600 disabled:opacity-50"
-                    >
-                      <ImagePlus size={16} />
-                      Add
-                    </button>
-                  </div>
+                  </label>
 
                   {photos.length > 0 && (
                     <div className="flex flex-wrap gap-3">
-                      {photos.map((src, i) => (
-                        <div
-                          key={i}
-                          className="relative h-20 w-20 overflow-hidden rounded-xl border border-surface-200 shadow-sm"
-                        >
-                          <img src={src} alt="" className="h-full w-full object-cover" />
-                          <button
-                            type="button"
-                            onClick={() => removePhoto(i)}
-                            className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-danger-500 text-white shadow-sm"
+                      {photos.map((item, i) => {
+                        const src = item.kind === 'existing' ? item.url : item.previewUrl;
+                        return (
+                          <div
+                            key={`${src}-${i}`}
+                            className="relative h-20 w-20 overflow-hidden rounded-xl border border-surface-200 shadow-sm"
                           >
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ))}
+                            <img src={src} alt="" className="h-full w-full object-cover" />
+                            <button
+                              type="button"
+                              aria-label="Remove photo"
+                              onClick={() => removePhoto(i)}
+                              disabled={submitting}
+                              className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-danger-500 text-white shadow-sm disabled:opacity-50"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

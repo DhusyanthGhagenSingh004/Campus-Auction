@@ -446,5 +446,27 @@ export const notificationsApi = {
   },
 };
 
+// ── Upload API ─────────────────────────────────────────────────────────
+export const uploadApi = {
+  async uploadImage(file: File): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append('image', file);
+
+    const res = await fetch(`${BASE}/api/upload/image`, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+    });
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      throw new ApiError(res.status, data);
+    }
+
+    return data as { url: string };
+  },
+};
+
 export { ApiError };
 export default request;

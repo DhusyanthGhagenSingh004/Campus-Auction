@@ -2,6 +2,7 @@ import http from 'node:http';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import multer from 'multer';
 import { validateEnv, env } from './config/env.js';
 import pool, { closePool } from './config/db.js';
 import { initSocket } from './socket.js';
@@ -10,6 +11,7 @@ import authRoutes from './routes/auth.js';
 import auctionRoutes from './routes/auctions.js';
 import bidRoutes, { myBidsRouter } from './routes/bids.js';
 import notificationRoutes from './routes/notifications.js';
+import uploadRoutes from './routes/upload.js';
 
 // ── Validate environment before anything else ──────────────────────────
 validateEnv();
@@ -37,6 +39,7 @@ app.use('/api/auctions', auctionRoutes);
 app.use('/api/auctions/:id/bids', bidRoutes);
 app.use('/api/bids', myBidsRouter);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/upload', uploadRoutes);
 
 // ── 5. Health endpoint (preserved) ────────────────────────────────────
 app.get('/api/health', async (_req, res) => {
@@ -50,6 +53,16 @@ app.get('/api/health', async (_req, res) => {
 
 // ── 6. Centralized error handler ──────────────────────────────────────
 app.use((err, _req, res, _next) => {
+  if (err instanceof multer.MulterError) {
+    const message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Image size must not exceed 5 MB'
+        : err.message;
+    return res.status(400).json({ error: message });
+  }
+  if (err.status === 400) {
+    return res.status(400).json({ error: err.message });
+  }
   console.error('[server] Unhandled error:', err.message);
   res.status(500).json({ error: 'Internal server error' });
 });
